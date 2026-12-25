@@ -390,6 +390,7 @@ function renderKiosk() {
 let idleT = null;
 function openModal(html) { $('#modal').innerHTML = html; $('#veil').classList.remove('hidden'); bumpIdle(); }
 function closeModal() {
+  if (cdT) { clearInterval(cdT); cdT = null; }
   if (faceTid) { cooldown[faceTid] = Math.max(cooldown[faceTid] || 0, Date.now() + 10000); faceTid = null; }
   $('#veil').classList.add('hidden'); $('#modal').innerHTML = ''; clearTimeout(idleT);
 }
@@ -422,6 +423,19 @@ function askPin(title, sub, len, check) {
 }
 
 function openTeacher(t) {
+  // Visage déjà enregistré : on pointe seulement avec la caméra (sauf code administrateur)
+  if (cfg.face === '1' && faceReady && camOn && faces[t.id] && faces[t.id].length) {
+    openModal('<h3>' + esc(t.nom) + '</h3><p class="sub">Votre visage est enregistré.<br>Pour pointer, placez-vous devant la caméra.</p>' +
+      '<div class="choice" style="grid-template-columns:1fr"><button class="big out sugg" data-v="ok" style="height:70px">OK</button></div>' +
+      '<button class="cancel" data-v="adm">Visage non reconnu ? Code administrateur</button>');
+    $('#modal').onclick = e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      if (b.dataset.v === 'ok') { closeModal(); setFace('Regardez la caméra', ''); return; }
+      if (!cfg.adminPin) return showChoice(t, null, true);
+      askPin('Code administrateur', 'Pointage manuel pour ' + t.nom, cfg.adminPin.length, c => { if (c !== cfg.adminPin) return false; showChoice(t, null, true); });
+    };
+    return;
+  }
   if (t.pin) askPin(t.nom, 'Entrez votre code', String(t.pin).length, b => { if (b !== String(t.pin)) return false; showChoice(t); });
   else showChoice(t);
 }
@@ -531,9 +545,16 @@ async function faceStep() {
             seen = { tid: null, n: 0 };
             const t = teachers.find(x => x.id === m.tid);
             idleFace();
-            if (t) showChoice(t, { dist: m.dist, d: r.d });
+            if (t) {
+              const ps = dayPunches(t.id, dStr(new Date())), last = ps[ps.length - 1];
+              const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+              if (last && mins - (+last.time.slice(0, 2) * 60 + +last.time.slice(3)) < 3) {
+                cooldown[t.id] = Date.now() + 20000;
+                setFace('Déjà pointé à ' + last.time, t.nom + ' — ' + (last.type === 'IN' ? 'Arrivée' : 'Départ'));
+              } else autoChoice(t, { dist: m.dist, d: r.d });
+            }
           } else setFace('Un instant…', '');
-        } else if (m.tid && m.dist < thr()) { idleFace(); }
+        } else if (m.tid && m.dist < thr()) { /* déjà pointé : on laisse le message affiché */ }
         else { seen = { tid: null, n: 0 }; setFace('Visage non reconnu', 'Touchez votre nom.'); }
       }
     }
@@ -550,7 +571,7 @@ function snap() {
   } catch (e) { return ''; }
 }
 
-function showChoice(t, f) {
+function showChoice(t, f, parAdmin) {
   const today = dStr(new Date()), ps = dayPunches(t.id, today), last = ps[ps.length - 1];
   const sugg = last && last.type === 'IN' ? 'OUT' : 'IN';
   faceTid = f ? t.id : null;
@@ -563,18 +584,52 @@ function showChoice(t, f) {
     const b = e.target.closest('[data-t]'); if (!b) return;
     if (b.dataset.t === 'x') return closeModal();
     if (b.dataset.t === 'n') { cooldown[t.id] = Date.now() + 6000; closeModal(); setFace('Touchez votre nom', 'pour pointer.'); return; }
-    const type = b.dataset.t, now = new Date(), time = tStr(now), date = dStr(now);
-    const same = dayPunches(t.id, date).filter(p => p.type === type).pop();
-    if (same) {
-      const [h, m] = same.time.split(':').map(Number);
-      if (now.getHours() * 60 + now.getMinutes() - (h * 60 + m) < 5) return showDone(t, type, same.time, true);
-    }
-    const photo = snap();
-    addRecord(t, type, date, time, false, photo);
-    if (f) { if (f.dist > 0.3 && (faces[t.id] || []).length < 5) addFace(t.id, f.d); }
-    else if (cfg.face === '1') enrollFrom(t);
-    renderKiosk();
-    showDone(t, type, time, false);
+    doPunch(t, b.dataset.t, f, parAdmin);
+  };
+}
+
+function doPunch(t, type, f, parAdmin) {
+  const now = new Date(), time = tStr(now), date = dStr(now);
+  const same = dayPunches(t.id, date).filter(p => p.type === type).pop();
+  if (same) {
+    const [h, m] = same.time.split(':').map(Number);
+    if (now.getHours() * 60 + now.getMinutes() - (h * 60 + m) < 3) return showDone(t, type, same.time, true);
+  }
+  const photo = snap();
+  addRecord(t, type, date, time, !!parAdmin, photo);
+  if (f) { if (f.dist > 0.3 && (faces[t.id] || []).length < 5) addFace(t.id, f.d); }
+  else if (cfg.face === '1') enrollFrom(t);
+  renderKiosk();
+  showDone(t, type, time, false);
+}
+
+let cdT = null;
+function autoChoice(t, f) {   // visage reconnu : pointage automatique après 3 secondes
+  const ps = dayPunches(t.id, dStr(new Date())), last = ps[ps.length - 1];
+  let type = last && last.type === 'IN' ? 'OUT' : 'IN', n = 3;
+  faceTid = t.id;
+  const draw = () => {
+    openModal('<h3>Bonjour ' + esc(t.nom) + '</h3><p class="sub">' +
+      (ps.length ? 'Aujourd’hui : ' + ps.map(p => lab(p.type) + ' ' + p.time).join(' · ') : 'Premier pointage de la journée') + '</p>' +
+      '<div class="doneT" style="font-size:30px;color:' + (type === 'IN' ? '#2f7d4f' : '#1d2330') + '">' + (type === 'IN' ? 'ARRIVÉE' : 'DÉPART') + '</div>' +
+      '<div class="doneH" id="cd">' + n + '</div>' +
+      '<div class="choice"><button class="big ' + (type === 'IN' ? 'out' : 'in') + '" data-a="sw" style="height:80px;font-size:19px">Changer en<br>' + (type === 'IN' ? 'DÉPART' : 'ARRIVÉE') + '</button>' +
+      '<button class="big" data-a="x" style="height:80px;font-size:19px;color:#a8321e">Annuler</button></div>' +
+      '<button class="cancel" data-a="n">Ce n’est pas moi</button>');
+  };
+  const tickCd = () => {
+    n--;
+    if (n <= 0) { clearInterval(cdT); cdT = null; doPunch(t, type, f, false); return; }
+    const el = $('#cd'); if (el) el.textContent = n;
+  };
+  draw();
+  clearInterval(cdT); cdT = setInterval(tickCd, 1000);
+  $('#modal').onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'sw') { type = type === 'IN' ? 'OUT' : 'IN'; n = 3; draw(); clearInterval(cdT); cdT = setInterval(tickCd, 1000); return; }
+    clearInterval(cdT); cdT = null;
+    if (b.dataset.a === 'n') { cooldown[t.id] = Date.now() + 6000; faceTid = null; closeModal(); setFace('Touchez votre nom', 'pour pointer.'); return; }
+    closeModal();
   };
 }
 
