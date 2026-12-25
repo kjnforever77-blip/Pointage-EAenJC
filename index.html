@@ -109,6 +109,9 @@ td.c,th.c{text-align:center}
 .pt{white-space:nowrap;margin-right:8px;display:inline-block}
 .form{display:grid;grid-template-columns:180px 1fr;gap:10px 14px;max-width:640px;align-items:center}
 .form input,.form select{padding:9px 10px;border:1px solid #c9ced6;border-radius:8px;width:100%}
+#sleep{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#6b7280;cursor:pointer}
+#sleep .sc{font-size:72px;font-weight:700;color:#4b5563;font-variant-numeric:tabular-nums}
+#sleep .st{font-size:26px;margin-top:18px}
 .printhead{display:none}
 .sig{display:none}
 
@@ -152,6 +155,9 @@ td.c,th.c{text-align:center}
   </div>
   <footer class="k"><span id="status"></span><span id="status2"></span></footer>
 </div>
+
+<!-- ============ VEILLE ============ -->
+<div id="sleep" class="hidden"><div class="sc" id="sleepClock">--:--</div><div class="st">Touchez l’écran pour pointer</div></div>
 
 <!-- ============ FENÊTRE ============ -->
 <div id="veil" class="hidden"><div id="modal"></div></div>
@@ -206,6 +212,7 @@ td.c,th.c{text-align:center}
       <label>Nom de cet appareil</label><input id="sDev" placeholder="iPad école">
       <label>Reconnaissance faciale</label><select id="sFace"><option value="1">Oui</option><option value="0">Non</option></select>
       <label>Seuil de reconnaissance</label><select id="sThr"><option value="0.42">Strict (0,42)</option><option value="0.48">Normal (0,48)</option><option value="0.54">Souple (0,54)</option></select>
+      <label>Écran noir après</label><select id="sVeille"><option value="30">30 secondes</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="0">Jamais</option></select>
       <label>Photo à chaque pointage</label><select id="sPhoto"><option value="0">Non</option><option value="1">Oui</option></select>
       <span></span><div><button class="btn" id="sSave">Enregistrer</button></div>
     </div>
@@ -237,7 +244,7 @@ function save(k, v) {
   try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) { alert('Mémoire de l’appareil pleine. Synchronisez puis réessayez.'); return false; }
 }
-let cfg = Object.assign({ url: '', key: '', adminPin: '', device: 'iPad école', photo: '0', face: '1', thr: '0.48' }, load(LS.cfg, {}));
+let cfg = Object.assign({ url: '', key: '', adminPin: '', device: 'iPad école', photo: '0', face: '1', thr: '0.48', veille: '30' }, load(LS.cfg, {}));
 let faces = load(LS.faces, {});          // enseignant -> liste d'empreintes de visage
 let facesDirty = load(LS.fdirty, []);    // enseignants dont le visage doit être envoyé
 let recs = load(LS.recs, []);
@@ -353,6 +360,7 @@ let curDay = dStr(new Date());
 function tick() {
   const n = new Date();
   $('#clock').textContent = tStr(n);
+  $('#sleepClock').textContent = tStr(n);
   $('#dateLong').textContent = longDate(dStr(n));
   if (dStr(n) !== curDay) { curDay = dStr(n); renderKiosk(); }
 }
@@ -388,7 +396,7 @@ function renderKiosk() {
 
 /* ---------- Fenêtre ---------- */
 let idleT = null;
-function openModal(html) { $('#modal').innerHTML = html; $('#veil').classList.remove('hidden'); bumpIdle(); }
+function openModal(html) { $('#modal').innerHTML = html; $('#veil').classList.remove('hidden'); bumpIdle(); if (typeof bumpAct === 'function') bumpAct(); }
 function closeModal() {
   if (cdT) { clearInterval(cdT); cdT = null; }
   if (faceTid) { cooldown[faceTid] = Math.max(cooldown[faceTid] || 0, Date.now() + 10000); faceTid = null; }
@@ -470,7 +478,7 @@ $('#camBtn').onclick = startKioskCam;
 // Après la mise en veille de l'iPad, la caméra peut être coupée : on la relance.
 let camStarting = false;
 async function ensureCam() {
-  if (document.hidden || camStarting || !(cfg.face === '1' || cfg.photo === '1')) return;
+  if (document.hidden || camStarting || sleeping || !(cfg.face === '1' || cfg.photo === '1')) return;
   const st = kv.srcObject, tr = st && st.getVideoTracks()[0];
   if (camOn && tr && tr.readyState === 'live') {
     if (kv.paused || kv.readyState < 2) await kv.play().catch(() => {});
@@ -485,6 +493,27 @@ async function ensureCam() {
 }
 ['pageshow', 'focus'].forEach(ev => window.addEventListener(ev, () => setTimeout(ensureCam, 500)));
 setInterval(ensureCam, 10000);
+
+/* ---------- Écran noir (veille) ---------- */
+let sleeping = false, lastAct = Date.now();
+function bumpAct() { lastAct = Date.now(); }
+document.addEventListener('pointerdown', bumpAct, true);
+function camTracks(on) { const st = kv.srcObject; if (st) st.getVideoTracks().forEach(t => t.enabled = on); }
+function goSleep() { sleeping = true; $('#sleep').classList.remove('hidden'); camTracks(false); }
+function wake() {
+  if (!sleeping) return;
+  sleeping = false; bumpAct();
+  $('#sleep').classList.add('hidden'); camTracks(true);
+  ensureCam(); idleFace(); faceLoop();
+}
+$('#sleep').addEventListener('pointerdown', e => { e.preventDefault(); wake(); });
+$('#sleep').addEventListener('click', wake);
+setInterval(() => {
+  const v = parseInt(cfg.veille || '30', 10);
+  if (!v || sleeping) return;
+  if (document.hidden || !$('#admin').classList.contains('hidden') || !$('#veil').classList.contains('hidden')) { bumpAct(); return; }
+  if (Date.now() - lastAct > v * 1000) goSleep();
+}, 2000);
 function loadScript(src) {
   return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('fichier introuvable')); document.head.appendChild(sc); });
 }
@@ -546,7 +575,7 @@ async function enrollFrom(t) {   // pointage en touchant le nom : on enregistre 
   } catch (e) {}
 }
 function faceActive() {
-  return cfg.face === '1' && faceReady && camOn && !document.hidden &&
+  return cfg.face === '1' && faceReady && camOn && !sleeping && !document.hidden &&
     $('#veil').classList.contains('hidden') && $('#admin').classList.contains('hidden');
 }
 function faceLoop() { clearTimeout(faceLoopT); faceLoopT = setTimeout(faceStep, 450); }
@@ -554,6 +583,7 @@ async function faceStep() {
   if (!faceActive() || !Object.keys(faces).length) { if (faceActive()) idleFace(); return faceLoop(); }
   try {
     const r = await describe();
+    if (r) bumpAct();
     if (faceActive()) {
       if (!r) { seen = { tid: null, n: 0 }; idleFace(); }
       else if (r.big < 0.2) { seen = { tid: null, n: 0 }; setFace('Approchez-vous de la caméra', ''); }
@@ -826,7 +856,7 @@ $('#cAdd').onclick = () => {
 
 function fillSettings() {
   $('#sUrl').value = cfg.url; $('#sKey').value = cfg.key; $('#sPin').value = cfg.adminPin; $('#sDev').value = cfg.device; $('#sPhoto').value = cfg.photo;
-  $('#sFace').value = cfg.face; $('#sThr').value = cfg.thr;
+  $('#sFace').value = cfg.face; $('#sThr').value = cfg.thr; $('#sVeille').value = cfg.veille || '30';
   renderFaces();
   const pend = recs.filter(r => !r.synced).length;
   $('#sInfo').textContent = 'Sur cet appareil : ' + recs.length + ' pointage(s) gardé(s), dont ' + pend + ' en attente d’envoi · ' + teachers.length + ' enseignant(s) dans la liste.';
@@ -834,7 +864,7 @@ function fillSettings() {
 $('#sSave').onclick = () => {
   const pin = $('#sPin').value.trim();
   if (!/^\d{4,8}$/.test(pin)) return msg('sMsg', 'Le code administrateur doit avoir 4 à 8 chiffres.', true);
-  cfg = { url: $('#sUrl').value.trim(), key: $('#sKey').value.trim(), adminPin: pin, device: $('#sDev').value.trim() || 'Appareil', photo: $('#sPhoto').value, face: $('#sFace').value, thr: $('#sThr').value };
+  cfg = { url: $('#sUrl').value.trim(), key: $('#sKey').value.trim(), adminPin: pin, device: $('#sDev').value.trim() || 'Appareil', photo: $('#sPhoto').value, face: $('#sFace').value, thr: $('#sThr').value, veille: $('#sVeille').value };
   save(LS.cfg, cfg); msg('sMsg', 'Réglages enregistrés.');
   startKioskCam();
   if (cfg.url && !teachers.length) refreshTeachers(true);
