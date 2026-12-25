@@ -457,6 +457,7 @@ async function startKioskCam() {
   try {
     const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     kv.srcObject = st; await kv.play().catch(() => {});
+    st.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => { camOn = false; }));
     camOn = true; $('#camBtn').classList.add('hidden');
     if (cfg.face === '1') loadFace(); else setFace('Touchez votre nom', '');
   } catch (e) {
@@ -465,6 +466,25 @@ async function startKioskCam() {
   }
 }
 $('#camBtn').onclick = startKioskCam;
+
+// Après la mise en veille de l'iPad, la caméra peut être coupée : on la relance.
+let camStarting = false;
+async function ensureCam() {
+  if (document.hidden || camStarting || !(cfg.face === '1' || cfg.photo === '1')) return;
+  const st = kv.srcObject, tr = st && st.getVideoTracks()[0];
+  if (camOn && tr && tr.readyState === 'live') {
+    if (kv.paused || kv.readyState < 2) await kv.play().catch(() => {});
+    return;
+  }
+  camStarting = true;
+  try {
+    if (st) st.getTracks().forEach(t => t.stop());
+    kv.srcObject = null; camOn = false;
+    await startKioskCam();
+  } finally { camStarting = false; }
+}
+['pageshow', 'focus'].forEach(ev => window.addEventListener(ev, () => setTimeout(ensureCam, 500)));
+setInterval(ensureCam, 10000);
 function loadScript(src) {
   return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('fichier introuvable')); document.head.appendChild(sc); });
 }
@@ -849,7 +869,7 @@ $('#sCsv').onclick = () => {
 /* ---------- Démarrage ---------- */
 window.addEventListener('online', () => { updateStatus(); sync(); });
 window.addEventListener('offline', updateStatus);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); renderKiosk(); sync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); renderKiosk(); sync(); setTimeout(ensureCam, 500); } });
 setInterval(tick, 1000);
 setInterval(sync, 120000);
 setInterval(() => { if (navigator.onLine && cfg.url) refreshTeachers(false); }, 6 * 3600000);
