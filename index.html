@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pointage">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Pointage — EAenJC</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f5f7;color:#1d2330;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit;-webkit-user-select:text;user-select:text}
+.hidden{display:none!important}
+
+/* --- Kiosque --- */
+#kiosk{display:flex;flex-direction:column;height:100%}
+header.k{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;background:#fff;border-bottom:1px solid #dde1e7}
+.k .ecole{font-weight:700;font-size:18px}
+.k .ecole small{display:block;font-weight:400;color:#5b6474;font-size:14px}
+#clock{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+#dateLong{font-size:15px;color:#5b6474;text-align:right;margin-top:4px}
+#gear{background:none;border:0;font-size:26px;color:#8a93a3;padding:6px 10px;margin-left:14px}
+.kbody{flex:1;display:flex;min-height:0}
+#camPanel{width:300px;flex:none;padding:16px;border-right:1px solid #dde1e7;background:#fff;display:flex;flex-direction:column;align-items:center}
+#kv{width:268px;height:201px;object-fit:cover;border-radius:14px;background:#1d2330;transform:scaleX(-1)}
+#faceMsg{margin-top:12px;font-size:17px;font-weight:600;text-align:center;min-height:48px}
+#faceSub{font-size:14px;color:#5b6474;text-align:center;line-height:1.4}
+#camBtn{margin-top:10px}
+@media (max-width:820px){.kbody{flex-direction:column}#camPanel{width:auto;border-right:0;border-bottom:1px solid #dde1e7;flex-direction:row;gap:16px;padding:12px 16px}#kv{width:200px;height:150px}#faceTxt{flex:1}#faceMsg{text-align:left}#faceSub{text-align:left}}
+.fc{font-size:12px;color:#8a93a3;font-weight:400}
+main.k{flex:1;overflow:auto;padding:10px 22px 22px;-webkit-overflow-scrolling:touch}
+main.k h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#5b6474;margin:18px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.tbtn{background:#fff;border:2px solid #dde1e7;border-radius:14px;padding:16px 14px;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between}
+.tbtn:active{transform:scale(.98)}
+.tn{font-size:18px;font-weight:600}
+.ts{font-size:14px;color:#8a93a3;margin-top:8px}
+.tbtn.in{border-color:#2f7d4f}.tbtn.in .ts{color:#2f7d4f;font-weight:600}
+.tbtn.out .ts{color:#1d2330}
+.empty{text-align:center;color:#5b6474;margin-top:60px;font-size:18px;line-height:1.6}
+footer.k{padding:8px 22px;font-size:13px;color:#5b6474;background:#fff;border-top:1px solid #dde1e7;display:flex;justify-content:space-between;gap:10px}
+footer.k .warn{color:#a8321e;font-weight:600}
+
+/* --- Fenêtre --- */
+#veil{position:fixed;inset:0;background:rgba(20,25,35,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+#modal{background:#fff;border-radius:20px;padding:26px;width:min(460px,94vw);text-align:center;max-height:94vh;overflow:auto}
+#modal h3{margin:0 0 6px;font-size:24px}
+#modal .sub{color:#5b6474;margin:0 0 16px;font-size:15px;min-height:20px}
+.dots{display:flex;justify-content:center;gap:12px;margin:10px 0 18px}
+.dots span{width:16px;height:16px;border-radius:50%;border:2px solid #1d2330}
+.dots span.f{background:#1d2330}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;margin:0 auto}
+.pad button{height:68px;font-size:28px;border-radius:14px;border:1px solid #dde1e7;background:#f7f8fa}
+.pad button:active{background:#e4e7ec}
+.err{color:#a8321e;font-weight:600;min-height:22px;margin-top:10px}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:8px 0 16px}
+.big{height:120px;border-radius:16px;font-size:24px;font-weight:700;border:3px solid #dde1e7;background:#fff}
+.big.in{color:#2f7d4f}.big.out{color:#1d2330}
+.big.sugg.in{background:#2f7d4f;color:#fff;border-color:#2f7d4f}
+.big.sugg.out{background:#1d2330;color:#fff;border-color:#1d2330}
+.cancel{background:none;border:0;color:#5b6474;font-size:17px;padding:10px 20px}
+.done{font-size:70px;color:#2f7d4f;line-height:1}
+.done.no{color:#a8321e}
+.doneT{font-size:22px;font-weight:700;margin:12px 0 4px}
+.doneH{font-size:48px;font-weight:700;font-variant-numeric:tabular-nums}
+video#cam{width:150px;height:112px;object-fit:cover;border-radius:10px;background:#000;transform:scaleX(-1);margin:0 auto 10px;display:block}
+
+/* --- Administration --- */
+#admin{min-height:100%;background:#fff}
+.abar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 18px;border-bottom:1px solid #dde1e7;position:sticky;top:0;background:#fff;z-index:2}
+.abar .ttl{font-weight:700;margin-right:12px}
+.tab{border:1px solid #dde1e7;background:#fff;border-radius:9px;padding:8px 14px}
+.tab.on{background:#1d2330;color:#fff;border-color:#1d2330}
+.abar .sp{flex:1}
+.apage{padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.row label{font-size:14px;color:#5b6474}
+.row input,.row select{padding:8px 10px;border:1px solid #c9ced6;border-radius:8px;background:#fff}
+.btn{padding:9px 16px;border-radius:9px;border:1px solid #1d2330;background:#1d2330;color:#fff}
+.btn.l{background:#fff;color:#1d2330}
+.note{font-size:14px;color:#a8321e;margin:6px 0 12px}
+.muted{color:#5b6474;font-size:14px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #b9bfc9;padding:6px 8px;font-size:14px;text-align:left;vertical-align:top}
+th{font-weight:700}
+td.c,th.c{text-align:center}
+.mgrid th,.mgrid td{padding:3px 2px;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+.mgrid td.n,.mgrid th.n{text-align:left;padding:3px 6px;white-space:nowrap;font-size:12px}
+.mgrid .sun{color:#8a93a3}
+.wrap{overflow-x:auto}
+.x{border:0;background:none;color:#a8321e;font-size:15px;padding:0 4px}
+.pt{white-space:nowrap;margin-right:8px;display:inline-block}
+.form{display:grid;grid-template-columns:180px 1fr;gap:10px 14px;max-width:640px;align-items:center}
+.form input,.form select{padding:9px 10px;border:1px solid #c9ced6;border-radius:8px;width:100%}
+.printhead{display:none}
+.sig{display:none}
+
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff;color:#000}
+  .abar,.noprint,#kiosk,#veil{display:none!important}
+  .apage{padding:0}
+  .printhead{display:block;margin-bottom:8px}
+  .printhead h1{font-size:16px;margin:0}
+  .printhead p{margin:2px 0 0;font-size:12px}
+  th,td{border-color:#000;color:#000;background:none!important}
+  .wrap{overflow:visible}
+  .sig{display:flex;justify-content:flex-end;margin-top:24px;font-size:13px}
+  .sig div{width:260px;text-align:center}
+  a{color:#000;text-decoration:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ KIOSQUE ============ -->
+<div id="kiosk">
+  <header class="k">
+    <div class="ecole">Pointage du personnel<small>EAenJC — Primaire &amp; Maternelle</small></div>
+    <div style="display:flex;align-items:center">
+      <div><div id="clock">--:--</div><div id="dateLong"></div></div>
+      <button id="gear" aria-label="Administration">⚙</button>
+    </div>
+  </header>
+  <div class="kbody">
+    <div id="camPanel">
+      <video id="kv" playsinline muted autoplay></video>
+      <div id="faceTxt">
+        <div id="faceMsg">Démarrage de la caméra…</div>
+        <div id="faceSub"></div>
+        <button class="btn l hidden" id="camBtn">Activer la caméra</button>
+      </div>
+    </div>
+    <main class="k" id="teachers"></main>
+  </div>
+  <footer class="k"><span id="status"></span><span id="status2"></span></footer>
+</div>
+
+<!-- ============ FENÊTRE ============ -->
+<div id="veil" class="hidden"><div id="modal"></div></div>
+
+<!-- ============ ADMINISTRATION ============ -->
+<div id="admin" class="hidden">
+  <div class="abar">
+    <span class="ttl">Administration</span>
+    <button class="tab" data-tab="jour">Jour</button>
+    <button class="tab" data-tab="mois">Mois</button>
+    <button class="tab" data-tab="corr">Ajouter un pointage</button>
+    <button class="tab" data-tab="regl">Réglages</button>
+    <span class="sp"></span>
+    <button class="btn l" id="backKiosk">↩ Retour au pointage</button>
+  </div>
+
+  <section class="apage" id="p-jour">
+    <div class="row noprint">
+      <label>Date</label><input type="date" id="jDate">
+      <button class="btn l" id="jPrev">◀</button><button class="btn l" id="jNext">▶</button>
+      <button class="btn l" id="jPrint">Imprimer</button>
+    </div>
+    <div id="jOut"></div>
+  </section>
+
+  <section class="apage hidden" id="p-mois">
+    <div class="row noprint">
+      <label>Mois</label><input type="month" id="mMonth">
+      <label>Afficher</label><select id="mWho"></select>
+      <button class="btn l" id="mPrint">Imprimer</button>
+    </div>
+    <div id="mOut"></div>
+  </section>
+
+  <section class="apage hidden" id="p-corr">
+    <p class="muted">Pour un oubli de pointage. Le pointage sera marqué « manuel ».</p>
+    <div class="form">
+      <label>Enseignant</label><select id="cT"></select>
+      <label>Date</label><input type="date" id="cDate">
+      <label>Heure</label><input type="time" id="cTime">
+      <label>Type</label><select id="cType"><option value="IN">Arrivée</option><option value="OUT">Départ</option></select>
+      <span></span><div><button class="btn" id="cAdd">Ajouter</button></div>
+    </div>
+    <p id="cMsg" class="muted"></p>
+  </section>
+
+  <section class="apage hidden" id="p-regl">
+    <div class="form">
+      <label>Adresse du serveur (Apps Script)</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec">
+      <label>Clé</label><input id="sKey">
+      <label>Code administrateur</label><input id="sPin" inputmode="numeric" placeholder="4 chiffres ou plus">
+      <label>Nom de cet appareil</label><input id="sDev" placeholder="iPad école">
+      <label>Reconnaissance faciale</label><select id="sFace"><option value="1">Oui</option><option value="0">Non</option></select>
+      <label>Seuil de reconnaissance</label><select id="sThr"><option value="0.42">Strict (0,42)</option><option value="0.48">Normal (0,48)</option><option value="0.54">Souple (0,54)</option></select>
+      <label>Photo à chaque pointage</label><select id="sPhoto"><option value="0">Non</option><option value="1">Oui</option></select>
+      <span></span><div><button class="btn" id="sSave">Enregistrer</button></div>
+    </div>
+    <hr style="margin:22px 0;border:0;border-top:1px solid #dde1e7">
+    <div class="row">
+      <button class="btn l" id="sTest">Tester la connexion</button>
+      <button class="btn l" id="sTeach">Mettre à jour la liste des enseignants</button>
+      <button class="btn l" id="sSync">Synchroniser maintenant</button>
+      <button class="btn l" id="sCsv">Exporter les pointages de cet appareil (CSV)</button>
+    </div>
+    <p id="sMsg" class="muted"></p>
+    <p id="sInfo" class="muted"></p>
+    <h3>Visages enregistrés</h3>
+    <p class="muted">Le visage est enregistré automatiquement quand l’enseignant pointe en touchant son nom (avec son code). Si un enseignant est mal reconnu, effacez son visage : il sera réenregistré au prochain pointage.</p>
+    <div id="sFaces"></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const LS = { cfg: 'pt_cfg', recs: 'pt_recs', teach: 'pt_teachers', last: 'pt_lastsync', faces: 'pt_faces', fdirty: 'pt_facesdirty' };
+const JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const J1 = ['D','L','M','M','J','V','S'];
+const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function save(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch (e) { alert('Mémoire de l’appareil pleine. Synchronisez puis réessayez.'); return false; }
+}
+let cfg = Object.assign({ url: '', key: '', adminPin: '', device: 'iPad école', photo: '0', face: '1', thr: '0.48' }, load(LS.cfg, {}));
+let faces = load(LS.faces, {});          // enseignant -> liste d'empreintes de visage
+let facesDirty = load(LS.fdirty, []);    // enseignants dont le visage doit être envoyé
+let recs = load(LS.recs, []);
+let teachers = load(LS.teach, []);
+let syncing = false, lastErr = '';
+
+const p2 = n => String(n).padStart(2, '0');
+const dStr = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const tStr = d => p2(d.getHours()) + ':' + p2(d.getMinutes());
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lab = t => t === 'OUT' ? 'Départ' : 'Arrivée';
+const byTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+function longDate(s) { const [y, m, d] = s.split('-').map(Number); const dt = new Date(y, m - 1, d); return JOURS[dt.getDay()] + ' ' + d + ' ' + MOIS[m - 1] + ' ' + y; }
+function uid() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+const saveRecs = () => save(LS.recs, recs);
+
+/* ---------- Pointages locaux ---------- */
+function addRecord(t, type, date, time, manuel, photo) {
+  const r = { id: uid(), date, time, type, tid: t.id, nom: t.nom, ecole: t.ecole || '', manuel: !!manuel,
+    annule: false, appareil: cfg.device || '', photo: photo || '', synced: false };
+  recs.push(r);
+  if (!saveRecs() && photo) { r.photo = ''; saveRecs(); }   // sans photo si la mémoire est pleine
+  updateStatus();
+  setTimeout(sync, 300);
+  return r;
+}
+function dayPunches(tid, date) { return recs.filter(r => r.tid === tid && r.date === date && !r.annule).sort(byTime); }
+function purge() {   // garde tout ce qui n'est pas synchronisé ; efface le reste après 120 jours
+  const lim = dStr(new Date(Date.now() - 120 * 864e5));
+  recs = recs.filter(r => !r.synced || r.date >= lim);
+}
+
+/* ---------- Serveur ---------- */
+async function api(method, params, body) {
+  if (!cfg.url) throw new Error('Serveur non configuré');
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 30000);
+  try {
+    let url = cfg.url; const opt = { signal: ctl.signal, redirect: 'follow' };
+    if (method === 'GET') {
+      url += (url.includes('?') ? '&' : '?') + new URLSearchParams(Object.assign({ key: cfg.key, _: Date.now() }, params));
+    } else {
+      opt.method = 'POST';
+      opt.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+      opt.body = JSON.stringify(Object.assign({ key: cfg.key }, body));
+    }
+    const res = await fetch(url, opt);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Erreur du serveur');
+    return j;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Délai dépassé');
+    if (e instanceof TypeError) throw new Error('Pas de connexion');
+    throw e;
+  } finally { clearTimeout(to); }
+}
+
+async function sync() {
+  if (syncing || !cfg.url) { updateStatus(); return; }
+  if (!recs.some(r => !r.synced) && !facesDirty.length) { updateStatus(); return; }
+  syncing = true; updateStatus();
+  try {
+    if (facesDirty.length) {
+      const envoi = {}; const lot = facesDirty.slice();
+      lot.forEach(tid => envoi[tid] = faces[tid] || []);
+      await api('POST', null, { faces: envoi });
+      facesDirty = facesDirty.filter(tid => !lot.includes(tid)); save(LS.fdirty, facesDirty);
+    }
+    while (true) {
+      const lot = recs.filter(r => !r.synced).slice(0, 8);   // petits lots (photos)
+      if (!lot.length) break;
+      const etat = {}; lot.forEach(r => etat[r.id] = r.annule);
+      const j = await api('POST', null, { records: lot.map(r => Object.assign({}, r)) });
+      const ok = new Set(j.ids || []);
+      let n = 0;
+      recs.forEach(r => { if (ok.has(r.id) && etat[r.id] === r.annule) { r.synced = true; r.photo = ''; n++; } });
+      saveRecs();
+      if (!n) break;
+    }
+    purge(); saveRecs();
+    localStorage.setItem(LS.last, new Date().toISOString());
+    lastErr = '';
+  } catch (e) { lastErr = e.message; }
+  syncing = false; updateStatus();
+}
+
+async function refreshTeachers(showMsg) {
+  try {
+    const j = await api('GET', { action: 'teachers' });
+    teachers = j.teachers || [];
+    save(LS.teach, teachers);
+    if (j.faces) {
+      Object.keys(faces).forEach(tid => { if (!facesDirty.includes(tid) && !j.faces[tid]) delete faces[tid]; });
+      Object.keys(j.faces).forEach(tid => { if (!facesDirty.includes(tid)) faces[tid] = j.faces[tid]; });
+      save(LS.faces, faces);
+    }
+    renderKiosk(); fillTeacherSelects();
+    if (showMsg) msg('sMsg', teachers.length + ' enseignant(s) chargé(s).');
+  } catch (e) { if (showMsg) msg('sMsg', 'Échec : ' + e.message, true); }
+}
+
+function updateStatus() {
+  const pend = recs.filter(r => !r.synced).length;
+  const last = localStorage.getItem(LS.last);
+  const lastTxt = last ? (() => { const d = new Date(last); return (dStr(d) === dStr(new Date()) ? '' : d.getDate() + '/' + (d.getMonth() + 1) + ' ') + tStr(d); })() : 'jamais';
+  $('#status').innerHTML = (navigator.onLine ? '● En ligne' : '○ Hors ligne') + ' · ' +
+    (pend ? '<span class="warn">' + pend + ' pointage(s) en attente d’envoi</span>' : 'Tout est envoyé') +
+    (syncing ? ' · envoi…' : '');
+  $('#status2').textContent = 'Dernier envoi : ' + lastTxt + (lastErr ? ' (' + lastErr + ')' : '');
+}
+
+/* ---------- Kiosque ---------- */
+let curDay = dStr(new Date());
+function tick() {
+  const n = new Date();
+  $('#clock').textContent = tStr(n);
+  $('#dateLong').textContent = longDate(dStr(n));
+  if (dStr(n) !== curDay) { curDay = dStr(n); renderKiosk(); }
+}
+function groupTeachers() {
+  const g = {};
+  teachers.forEach(t => { const k = t.ecole || 'Personnel'; (g[k] = g[k] || []).push(t); });
+  Object.values(g).forEach(a => a.sort((x, y) => x.nom.localeCompare(y.nom)));
+  return g;
+}
+function renderKiosk() {
+  const box = $('#teachers');
+  if (!teachers.length) { box.innerHTML = '<p class="empty">Aucun enseignant enregistré.<br>Touchez ⚙ en haut à droite pour configurer.</p>'; return; }
+  const g = groupTeachers(), today = dStr(new Date());
+  box.innerHTML = Object.keys(g).sort().map(k => '<h2>' + esc(k) + '</h2><div class="grid">' + g[k].map(t => {
+    const ps = dayPunches(t.id, today), last = ps[ps.length - 1];
+    const cls = last ? (last.type === 'IN' ? 'in' : 'out') : '';
+    const st = last ? (last.type === 'IN' ? 'Arrivé(e) à ' + last.time : 'Parti(e) à ' + last.time) : '—';
+    return '<button class="tbtn ' + cls + '" data-id="' + esc(t.id) + '"><span class="tn">' + esc(t.nom) + (faces[t.id] && faces[t.id].length ? ' <span class="fc">☺</span>' : '') + '</span><span class="ts">' + st + '</span></button>';
+  }).join('') + '</div>').join('');
+}
+
+/* ---------- Fenêtre ---------- */
+let idleT = null;
+function openModal(html) { $('#modal').innerHTML = html; $('#veil').classList.remove('hidden'); bumpIdle(); }
+function closeModal() {
+  if (faceTid) { cooldown[faceTid] = Math.max(cooldown[faceTid] || 0, Date.now() + 10000); faceTid = null; }
+  $('#veil').classList.add('hidden'); $('#modal').innerHTML = ''; clearTimeout(idleT);
+}
+function bumpIdle() { clearTimeout(idleT); idleT = setTimeout(closeModal, 30000); }
+$('#veil').addEventListener('click', e => { bumpIdle(); if (e.target.id === 'veil') closeModal(); }, true);   // avant les boutons
+
+function askPin(title, sub, len, check) {
+  let buf = '';
+  const draw = (err) => {
+    openModal('<h3>' + esc(title) + '</h3><p class="sub">' + esc(sub) + '</p><div class="dots" id="dots">' +
+      Array.from({ length: len }, (_, i) => '<span class="' + (i < buf.length ? 'f' : '') + '"></span>').join('') +
+      '</div><div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '<button data-k="' + n + '">' + n + '</button>').join('') +
+      '<button data-k="c" style="font-size:18px">Effacer</button><button data-k="0">0</button><button data-k="b">⌫</button></div>' +
+      '<div class="err">' + (err || '') + '</div><button class="cancel" data-k="x">Annuler</button>');
+    if (err) $('#dots').classList.add('shake');
+  };
+  draw();
+  $('#modal').onclick = e => {
+    const k = e.target.closest('[data-k]'); if (!k) return;
+    const v = k.dataset.k;
+    if (v === 'x') return closeModal();
+    if (v === 'c') buf = ''; else if (v === 'b') buf = buf.slice(0, -1); else if (buf.length < len) buf += v;
+    if (buf.length === len) {
+      const b = buf; buf = '';
+      if (check(b) !== false) return;
+      return draw('Code incorrect');
+    }
+    draw();
+  };
+}
+
+function openTeacher(t) {
+  if (t.pin) askPin(t.nom, 'Entrez votre code', String(t.pin).length, b => { if (b !== String(t.pin)) return false; showChoice(t); });
+  else showChoice(t);
+}
+
+/* ---------- Caméra et reconnaissance faciale ---------- */
+const kv = $('#kv');
+let camOn = false, faceReady = false, faceLoading = false, faceLoopT = null, seen = { tid: null, n: 0 }, cooldown = {}, faceTid = null;
+const thr = () => parseFloat(cfg.thr) || 0.48;
+function setFace(a, b) { $('#faceMsg').textContent = a; $('#faceSub').textContent = b || ''; }
+function idleFace() {
+  if (!Object.keys(faces).length) setFace('Touchez votre nom', 'Votre visage sera enregistré lors de votre premier pointage.');
+  else setFace('Regardez la caméra', 'ou touchez votre nom');
+}
+async function startKioskCam() {
+  const want = cfg.face === '1' || cfg.photo === '1';
+  $('#camPanel').classList.toggle('hidden', !want);
+  if (!want || camOn) { if (camOn && cfg.face === '1') loadFace(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setFace('Caméra non disponible', 'Touchez votre nom.'); return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    kv.srcObject = st; await kv.play().catch(() => {});
+    camOn = true; $('#camBtn').classList.add('hidden');
+    if (cfg.face === '1') loadFace(); else setFace('Touchez votre nom', '');
+  } catch (e) {
+    setFace('Caméra non autorisée', 'Touchez votre nom, ou touchez le bouton ci-dessous.');
+    $('#camBtn').classList.remove('hidden');
+  }
+}
+$('#camBtn').onclick = startKioskCam;
+function loadScript(src) {
+  return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('fichier introuvable')); document.head.appendChild(sc); });
+}
+async function loadFace() {
+  if (faceReady) { idleFace(); faceLoop(); return; }
+  if (faceLoading) return;
+  faceLoading = true;
+  setFace('Préparation de la reconnaissance…', 'La première fois, il faut Internet (environ 8 Mo).');
+  try {
+    if (!window.faceapi) await loadScript('face-api.js');
+    if (faceapi.tf) { try { await faceapi.tf.setBackend('webgl'); } catch (e) {} await faceapi.tf.ready(); }
+    await faceapi.nets.tinyFaceDetector.loadFromUri('models');
+    await faceapi.nets.faceLandmark68TinyNet.loadFromUri('models');
+    await faceapi.nets.faceRecognitionNet.loadFromUri('models');
+    setFace('Préparation de la reconnaissance…', 'Encore un instant.');
+    try {   // premier calcul (lent) fait maintenant, pas pendant un pointage
+      const c = document.createElement('canvas'); c.width = 150; c.height = 150;
+      await faceapi.detectSingleFace(c, new faceapi.TinyFaceDetectorOptions({ inputSize: 256 }));
+      await faceapi.computeFaceDescriptor(c);
+    } catch (e) {}
+    faceReady = true; idleFace(); faceLoop();
+  } catch (e) {
+    setFace('Reconnaissance indisponible', 'Touchez votre nom. (' + e.message + ')');
+  }
+  faceLoading = false;
+}
+async function describe() {
+  if (!faceReady || !camOn || !kv.videoWidth) return null;
+  const r = await faceapi.detectSingleFace(kv, new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.5 }))
+    .withFaceLandmarks(true).withFaceDescriptor();
+  if (!r) return null;
+  return { d: Array.from(r.descriptor), big: r.detection.box.width / kv.videoWidth };
+}
+function dist(a, b) { let x = 0; for (let i = 0; i < a.length; i++) { const z = a[i] - b[i]; x += z * z; } return Math.sqrt(x); }
+function bestMatch(d) {
+  let best = { tid: null, dist: 9 };
+  for (const tid in faces) {
+    if (!teachers.some(t => t.id === tid)) continue;
+    for (const f of faces[tid]) { const x = dist(d, f); if (x < best.dist) best = { tid, dist: x }; }
+  }
+  return best;
+}
+function addFace(tid, d) {
+  const a = faces[tid] || [];
+  a.push(d.map(v => Math.round(v * 1e4) / 1e4));
+  while (a.length > 5) a.shift();
+  faces[tid] = a; save(LS.faces, faces);
+  if (!facesDirty.includes(tid)) { facesDirty.push(tid); save(LS.fdirty, facesDirty); }
+}
+async function enrollFrom(t) {   // pointage en touchant le nom : on enregistre / complète le visage
+  try {
+    const r = await describe();
+    if (!r || r.big < 0.15) return;
+    const m = bestMatch(r.d);
+    if (m.tid && m.tid !== t.id && m.dist < 0.42) return;   // ressemble trop à un autre enseignant
+    const first = !(faces[t.id] && faces[t.id].length);
+    addFace(t.id, r.d); renderKiosk(); setTimeout(sync, 500);
+    if (first) { const el = $('#enrolled'); if (el) el.textContent = 'Votre visage est enregistré. La prochaine fois, regardez simplement la caméra.'; }
+  } catch (e) {}
+}
+function faceActive() {
+  return cfg.face === '1' && faceReady && camOn && !document.hidden &&
+    $('#veil').classList.contains('hidden') && $('#admin').classList.contains('hidden');
+}
+function faceLoop() { clearTimeout(faceLoopT); faceLoopT = setTimeout(faceStep, 450); }
+async function faceStep() {
+  if (!faceActive() || !Object.keys(faces).length) { if (faceActive()) idleFace(); return faceLoop(); }
+  try {
+    const r = await describe();
+    if (faceActive()) {
+      if (!r) { seen = { tid: null, n: 0 }; idleFace(); }
+      else if (r.big < 0.2) { seen = { tid: null, n: 0 }; setFace('Approchez-vous de la caméra', ''); }
+      else {
+        const m = bestMatch(r.d);
+        if (m.tid && m.dist < thr() && !(cooldown[m.tid] > Date.now())) {
+          seen = seen.tid === m.tid ? { tid: m.tid, n: seen.n + 1 } : { tid: m.tid, n: 1 };
+          if (seen.n >= 2) {
+            seen = { tid: null, n: 0 };
+            const t = teachers.find(x => x.id === m.tid);
+            idleFace();
+            if (t) showChoice(t, { dist: m.dist, d: r.d });
+          } else setFace('Un instant…', '');
+        } else if (m.tid && m.dist < thr()) { idleFace(); }
+        else { seen = { tid: null, n: 0 }; setFace('Visage non reconnu', 'Touchez votre nom.'); }
+      }
+    }
+  } catch (e) {}
+  faceLoop();
+}
+function snap() {
+  if (cfg.photo !== '1' || !camOn || !kv.videoWidth) return '';
+  try {
+    const w = 320, h = Math.round(320 * kv.videoHeight / kv.videoWidth);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(kv, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.6);
+  } catch (e) { return ''; }
+}
+
+function showChoice(t, f) {
+  const today = dStr(new Date()), ps = dayPunches(t.id, today), last = ps[ps.length - 1];
+  const sugg = last && last.type === 'IN' ? 'OUT' : 'IN';
+  faceTid = f ? t.id : null;
+  openModal('<h3>' + (f ? 'Bonjour ' : '') + esc(t.nom) + '</h3><p class="sub">' +
+    (ps.length ? 'Aujourd’hui : ' + ps.map(p => lab(p.type) + ' ' + p.time).join(' · ') : 'Pas encore de pointage aujourd’hui') +
+    '</p><div class="choice"><button class="big in ' + (sugg === 'IN' ? 'sugg' : '') + '" data-t="IN">ARRIVÉE</button>' +
+    '<button class="big out ' + (sugg === 'OUT' ? 'sugg' : '') + '" data-t="OUT">DÉPART</button></div>' +
+    (f ? '<button class="cancel" data-t="n">Ce n’est pas moi</button>' : '') + '<button class="cancel" data-t="x">Annuler</button>');
+  $('#modal').onclick = e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    if (b.dataset.t === 'x') return closeModal();
+    if (b.dataset.t === 'n') { cooldown[t.id] = Date.now() + 6000; closeModal(); setFace('Touchez votre nom', 'pour pointer.'); return; }
+    const type = b.dataset.t, now = new Date(), time = tStr(now), date = dStr(now);
+    const same = dayPunches(t.id, date).filter(p => p.type === type).pop();
+    if (same) {
+      const [h, m] = same.time.split(':').map(Number);
+      if (now.getHours() * 60 + now.getMinutes() - (h * 60 + m) < 5) return showDone(t, type, same.time, true);
+    }
+    const photo = snap();
+    addRecord(t, type, date, time, false, photo);
+    if (f) { if (f.dist > 0.3 && (faces[t.id] || []).length < 5) addFace(t.id, f.d); }
+    else if (cfg.face === '1') enrollFrom(t);
+    renderKiosk();
+    showDone(t, type, time, false);
+  };
+}
+
+function showDone(t, type, time, dup) {
+  openModal('<div class="done">✓</div><div class="doneT">' + (dup ? 'Déjà enregistré' : (type === 'OUT' ? 'Départ enregistré' : 'Arrivée enregistrée')) +
+    '</div><div class="doneH">' + time + '</div><p class="sub">' + (dup ? '' : 'Merci, ') + esc(t.nom) + '</p><p class="sub" id="enrolled"></p>');
+  $('#modal').onclick = closeModal;
+  clearTimeout(idleT); idleT = setTimeout(closeModal, dup ? 3000 : 4000);
+}
+
+$('#teachers').addEventListener('click', e => {
+  const b = e.target.closest('.tbtn'); if (!b) return;
+  const t = teachers.find(x => x.id === b.dataset.id); if (t) openTeacher(t);
+});
+$('#gear').addEventListener('click', () => {
+  if (!cfg.adminPin) return openAdmin('regl');
+  askPin('Administration', 'Code administrateur', cfg.adminPin.length, b => { if (b !== cfg.adminPin) return false; closeModal(); openAdmin('jour'); });
+});
+
+/* ---------- Administration ---------- */
+function msg(id, t, bad) { const el = $('#' + id); el.textContent = t; el.style.color = bad ? '#a8321e' : '#5b6474'; }
+function openAdmin(tab) {
+  closeModal();
+  $('#kiosk').classList.add('hidden'); $('#admin').classList.remove('hidden');
+  fillTeacherSelects(); showTab(tab);
+}
+$('#backKiosk').onclick = () => { $('#admin').classList.add('hidden'); $('#kiosk').classList.remove('hidden'); renderKiosk(); updateStatus(); startKioskCam(); };
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(tab) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ['jour', 'mois', 'corr', 'regl'].forEach(k => $('#p-' + k).classList.toggle('hidden', k !== tab));
+  if (tab === 'jour') { if (!$('#jDate').value) $('#jDate').value = dStr(new Date()); renderJour(); }
+  if (tab === 'mois') { if (!$('#mMonth').value) $('#mMonth').value = dStr(new Date()).slice(0, 7); renderMois(); }
+  if (tab === 'corr') { if (!$('#cDate').value) $('#cDate').value = dStr(new Date()); if (!$('#cTime').value) $('#cTime').value = tStr(new Date()); }
+  if (tab === 'regl') fillSettings();
+}
+
+async function getMonthData(month) {
+  let server = [], note = '';
+  if (cfg.url) {
+    try { server = (await api('GET', { action: 'records', month })).records || []; }
+    catch (e) { note = 'Serveur inaccessible (' + e.message + ') — seuls les pointages de cet appareil sont affichés.'; }
+  } else note = 'Serveur non configuré — seuls les pointages de cet appareil sont affichés.';
+  const map = new Map();
+  server.forEach(r => map.set(r.id, r));
+  recs.filter(r => r.date.startsWith(month)).forEach(r => { if (!r.synced || !map.has(r.id)) map.set(r.id, r); });
+  return { records: [...map.values()].filter(r => !r.annule), note };
+}
+function teacherList(records) {
+  const m = new Map();
+  teachers.forEach(t => m.set(t.id, t));
+  records.forEach(r => { if (!m.has(r.tid)) m.set(r.tid, { id: r.tid, nom: r.nom, ecole: r.ecole }); });
+  return [...m.values()].sort((a, b) => (a.ecole || '').localeCompare(b.ecole || '') || a.nom.localeCompare(b.nom));
+}
+function firstLast(ps) {
+  const ins = ps.filter(p => p.type === 'IN'), outs = ps.filter(p => p.type === 'OUT');
+  return { a: ins.length ? ins[0].time : '', d: outs.length ? outs[outs.length - 1].time : '' };
+}
+function printHead(title, sub) {
+  return '<div class="printhead"><h1>EAenJC — ' + esc(title) + '</h1><p>' + esc(sub) + '</p></div>';
+}
+const SIG = '<div class="sig"><div>Le Directeur<br><br><br>____________________</div></div>';
+
+async function renderJour() {
+  const date = $('#jDate').value; if (!date) return;
+  $('#jOut').innerHTML = '<p class="muted">Chargement…</p>';
+  const { records, note } = await getMonthData(date.slice(0, 7));
+  if ($('#jDate').value !== date) return;
+  const day = records.filter(r => r.date === date);
+  const list = teacherList(day);
+  let pres = 0;
+  const rows = list.map(t => {
+    const ps = day.filter(r => r.tid === t.id).sort(byTime), fl = firstLast(ps);
+    if (ps.length) pres++;
+    return '<tr><td>' + esc(t.nom) + '</td><td>' + esc(t.ecole || '') + '</td><td class="c">' + (fl.a || '—') + '</td><td class="c">' + (fl.d || (fl.a ? '?' : '—')) +
+      '</td><td>' + ps.map(p => '<span class="pt">' + (p.type === 'IN' ? 'A' : 'D') + ' ' + p.time + (p.manuel ? ' (manuel)' : '') +
+        (p.photoUrl ? ' <a href="' + esc(p.photoUrl) + '" target="_blank" class="noprint">photo</a>' : '') +
+        '<button class="x noprint" data-cancel="' + esc(p.id) + '" title="Annuler ce pointage">✕</button></span>').join('') + '</td></tr>';
+  }).join('');
+  $('#jOut').innerHTML = (note ? '<p class="note noprint">' + esc(note) + '</p>' : '') +
+    printHead('Présence du personnel', longDate(date)) +
+    '<h3 class="noprint">' + longDate(date) + ' — ' + pres + ' / ' + list.length + ' présent(s)</h3>' +
+    '<table><thead><tr><th>Nom</th><th>École</th><th class="c">Arrivée</th><th class="c">Départ</th><th>Tous les pointages (A = arrivée, D = départ)</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="5">Aucun enseignant.</td></tr>') + '</tbody></table>' + SIG;
+}
+$('#jDate').onchange = renderJour;
+$('#jPrev').onclick = () => shiftDay(-1);
+$('#jNext').onclick = () => shiftDay(1);
+function shiftDay(n) { const [y, m, d] = $('#jDate').value.split('-').map(Number); $('#jDate').value = dStr(new Date(y, m - 1, d + n)); renderJour(); }
+$('#jPrint').onclick = () => window.print();
+$('#jOut').addEventListener('click', e => {
+  const b = e.target.closest('[data-cancel]'); if (!b) return;
+  if (!confirm('Annuler ce pointage ?')) return;
+  cancelRecord(b.dataset.cancel).then(renderJour);
+});
+async function cancelRecord(id) {
+  let r = recs.find(x => x.id === id);
+  if (!r) {
+    const { records } = await getMonthData($('#jDate').value.slice(0, 7));
+    const s = records.find(x => x.id === id); if (!s) return;
+    r = Object.assign({}, s, { photo: '' }); recs.push(r);
+  }
+  r.annule = true; r.synced = false; saveRecs();
+  await sync();
+}
+
+async function renderMois() {
+  const month = $('#mMonth').value; if (!month) return;
+  const who = $('#mWho').value;
+  $('#mOut').innerHTML = '<p class="muted">Chargement…</p>';
+  const { records, note } = await getMonthData(month);
+  if ($('#mMonth').value !== month || $('#mWho').value !== who) return;
+  const [y, m] = month.split('-').map(Number), nd = new Date(y, m, 0).getDate();
+  const titre = MOIS[m - 1] + ' ' + y;
+  const list = teacherList(records);
+  const key = (tid, d) => tid + '|' + month + '-' + p2(d);
+  const idx = {};
+  records.forEach(r => { const k = r.tid + '|' + r.date; (idx[k] = idx[k] || []).push(r); });
+  Object.values(idx).forEach(a => a.sort(byTime));
+  let html = note ? '<p class="note noprint">' + esc(note) + '</p>' : '';
+
+  if (!who) {
+    html += printHead('Registre de présence du personnel', titre) + '<h3 class="noprint">Présence — ' + titre + '</h3><div class="wrap"><table class="mgrid"><thead><tr><th class="n">Nom</th>';
+    for (let d = 1; d <= nd; d++) { const wd = new Date(y, m - 1, d).getDay(); html += '<th class="' + (wd === 0 ? 'sun' : '') + '">' + J1[wd] + '<br>' + d + '</th>'; }
+    html += '<th>Jours</th></tr></thead><tbody>';
+    list.forEach(t => {
+      let jours = 0;
+      html += '<tr><td class="n">' + esc(t.nom) + '</td>';
+      for (let d = 1; d <= nd; d++) {
+        const ps = idx[key(t.id, d)] || [];
+        if (!ps.length) { html += '<td></td>'; continue; }
+        jours++;
+        const fl = firstLast(ps);
+        html += '<td>' + (fl.a || '?') + '<br>' + (fl.d || '?') + '</td>';
+      }
+      html += '<td><b>' + jours + '</b></td></tr>';
+    });
+    html += '</tbody></table></div><p class="muted">Dans chaque case : heure d’arrivée (en haut) et heure de départ (en bas). « ? » = pointage manquant.</p>' + SIG;
+  } else {
+    const t = list.find(x => x.id === who) || { id: who, nom: who };
+    let jours = 0, rows = '';
+    for (let d = 1; d <= nd; d++) {
+      const dt = new Date(y, m - 1, d), wd = dt.getDay(), ps = idx[key(t.id, d)] || [];
+      if (wd === 0 && !ps.length) continue;
+      if (ps.length) jours++;
+      const fl = firstLast(ps);
+      rows += '<tr><td>' + JOURS[wd] + ' ' + d + '</td><td class="c">' + (fl.a || (ps.length ? '?' : '—')) + '</td><td class="c">' + (fl.d || (ps.length ? '?' : '—')) +
+        '</td><td>' + ps.map(p => '<span class="pt">' + (p.type === 'IN' ? 'A' : 'D') + ' ' + p.time + (p.manuel ? ' (manuel)' : '') + '</span>').join('') + '</td></tr>';
+    }
+    html += printHead('Fiche de présence — ' + t.nom, titre + (t.ecole ? ' · ' + t.ecole : '')) +
+      '<h3 class="noprint">' + esc(t.nom) + ' — ' + titre + ' — ' + jours + ' jour(s) pointé(s)</h3>' +
+      '<table><thead><tr><th>Jour</th><th class="c">Arrivée</th><th class="c">Départ</th><th>Tous les pointages</th></tr></thead><tbody>' + rows +
+      '</tbody></table><p>Jours pointés : <b>' + jours + '</b></p>' + SIG;
+  }
+  $('#mOut').innerHTML = html;
+}
+$('#mMonth').onchange = renderMois;
+$('#mWho').onchange = renderMois;
+$('#mPrint').onclick = () => window.print();
+
+function fillTeacherSelects() {
+  const list = teacherList([]);
+  const opts = list.map(t => '<option value="' + esc(t.id) + '">' + esc(t.nom) + '</option>').join('');
+  const w = $('#mWho').value; $('#mWho').innerHTML = '<option value="">Tous les enseignants (tableau)</option>' + opts; $('#mWho').value = w;
+  const c = $('#cT').value; $('#cT').innerHTML = opts; if (c) $('#cT').value = c;
+}
+$('#cAdd').onclick = () => {
+  const t = teachers.find(x => x.id === $('#cT').value);
+  const date = $('#cDate').value, time = $('#cTime').value, type = $('#cType').value;
+  if (!t || !date || !time) return msg('cMsg', 'Choisissez l’enseignant, la date et l’heure.', true);
+  addRecord(t, type, date, time, true, '');
+  msg('cMsg', 'Ajouté : ' + t.nom + ' — ' + lab(type) + ' ' + time + ' le ' + longDate(date) + '.');
+};
+
+function fillSettings() {
+  $('#sUrl').value = cfg.url; $('#sKey').value = cfg.key; $('#sPin').value = cfg.adminPin; $('#sDev').value = cfg.device; $('#sPhoto').value = cfg.photo;
+  $('#sFace').value = cfg.face; $('#sThr').value = cfg.thr;
+  renderFaces();
+  const pend = recs.filter(r => !r.synced).length;
+  $('#sInfo').textContent = 'Sur cet appareil : ' + recs.length + ' pointage(s) gardé(s), dont ' + pend + ' en attente d’envoi · ' + teachers.length + ' enseignant(s) dans la liste.';
+}
+$('#sSave').onclick = () => {
+  const pin = $('#sPin').value.trim();
+  if (!/^\d{4,8}$/.test(pin)) return msg('sMsg', 'Le code administrateur doit avoir 4 à 8 chiffres.', true);
+  cfg = { url: $('#sUrl').value.trim(), key: $('#sKey').value.trim(), adminPin: pin, device: $('#sDev').value.trim() || 'Appareil', photo: $('#sPhoto').value, face: $('#sFace').value, thr: $('#sThr').value };
+  save(LS.cfg, cfg); msg('sMsg', 'Réglages enregistrés.');
+  startKioskCam();
+  if (cfg.url && !teachers.length) refreshTeachers(true);
+};
+function renderFaces() {
+  const list = teacherList([]);
+  $('#sFaces').innerHTML = '<table><thead><tr><th>Enseignant</th><th class="c">Visage</th><th></th></tr></thead><tbody>' +
+    list.map(t => { const n = (faces[t.id] || []).length;
+      return '<tr><td>' + esc(t.nom) + '</td><td class="c">' + (n ? 'enregistré (' + n + ')' : '—') + '</td><td>' +
+        (n ? '<button class="btn l" data-delface="' + esc(t.id) + '">Effacer</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+$('#sFaces').addEventListener('click', e => {
+  const b = e.target.closest('[data-delface]'); if (!b) return;
+  if (!confirm('Effacer le visage enregistré de cet enseignant ?')) return;
+  const tid = b.dataset.delface; delete faces[tid]; save(LS.faces, faces);
+  if (!facesDirty.includes(tid)) { facesDirty.push(tid); save(LS.fdirty, facesDirty); }
+  renderFaces(); renderKiosk(); sync();
+});
+$('#sTest').onclick = async () => { msg('sMsg', 'Test…'); try { await api('GET', { action: 'ping' }); msg('sMsg', 'Connexion réussie.'); } catch (e) { msg('sMsg', 'Échec : ' + e.message, true); } };
+$('#sTeach').onclick = () => { msg('sMsg', 'Chargement…'); refreshTeachers(true); };
+$('#sSync').onclick = async () => { msg('sMsg', 'Envoi…'); await sync(); fillSettings(); msg('sMsg', lastErr ? 'Échec : ' + lastErr : 'Tout est envoyé.', !!lastErr); };
+$('#sCsv').onclick = () => {
+  const lines = [['id', 'date', 'heure', 'type', 'enseignant_id', 'nom', 'ecole', 'manuel', 'annule', 'envoye']]
+    .concat(recs.slice().sort(byTime).map(r => [r.id, r.date, r.time, lab(r.type), r.tid, r.nom, r.ecole, r.manuel ? 'oui' : 'non', r.annule ? 'oui' : 'non', r.synced ? 'oui' : 'non']));
+  const csv = '\ufeff' + lines.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'pointages_' + dStr(new Date()) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- Démarrage ---------- */
+window.addEventListener('online', () => { updateStatus(); sync(); });
+window.addEventListener('offline', updateStatus);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); renderKiosk(); sync(); } });
+setInterval(tick, 1000);
+setInterval(sync, 120000);
+setInterval(() => { if (navigator.onLine && cfg.url) refreshTeachers(false); }, 6 * 3600000);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+tick(); renderKiosk(); updateStatus(); startKioskCam();
+if (cfg.url) { refreshTeachers(false); sync(); }
+</script>
+</body>
+</html>
