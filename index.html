@@ -506,8 +506,9 @@ function wake() {
   $('#sleep').classList.add('hidden'); camTracks(true);
   ensureCam(); idleFace(); faceLoop();
 }
-$('#sleep').addEventListener('pointerdown', e => { e.preventDefault(); wake(); });
-$('#sleep').addEventListener('click', wake);
+// Le réveil se fait au relâchement du doigt (click), pour que le toucher n'atteigne pas un nom en dessous
+let wakeGuard = 0;
+$('#sleep').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); wakeGuard = Date.now() + 700; wake(); });
 setInterval(() => {
   const v = parseInt(cfg.veille || '30', 10);
   if (!v || sleeping) return;
@@ -691,10 +692,12 @@ function showDone(t, type, time, dup) {
 }
 
 $('#teachers').addEventListener('click', e => {
+  if (Date.now() < wakeGuard) return;   // toucher qui a servi à réveiller l'écran
   const b = e.target.closest('.tbtn'); if (!b) return;
   const t = teachers.find(x => x.id === b.dataset.id); if (t) openTeacher(t);
 });
 $('#gear').addEventListener('click', () => {
+  if (Date.now() < wakeGuard) return;
   if (!cfg.adminPin) return openAdmin('regl');
   askPin('Administration', 'Code administrateur', cfg.adminPin.length, b => { if (b !== cfg.adminPin) return false; closeModal(); openAdmin('jour'); });
 });
