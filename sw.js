@@ -1,5 +1,5 @@
 // Garde l'application disponible sans Internet
-const CACHE = 'pointage-v2';
+const CACHE = 'pointage-v3';
 const FICHIERS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './face-api.js',
   './models/tiny_face_detector_model-weights_manifest.json', './models/tiny_face_detector_model.bin',
   './models/face_landmark_68_tiny_model-weights_manifest.json', './models/face_landmark_68_tiny_model.bin',
