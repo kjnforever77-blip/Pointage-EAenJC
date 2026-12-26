@@ -31,7 +31,7 @@ header.k{display:flex;align-items:center;justify-content:space-between;padding:1
 #kv{width:100%;aspect-ratio:4/3;height:auto;max-height:calc(100vh - 290px);object-fit:cover;border-radius:14px;background:#1d2330;transform:scaleX(-1)}
 #faceTxt{width:100%;text-align:center}
 #faceMsg{margin-top:14px;font-size:24px;font-weight:600;min-height:32px}
-#faceSub{font-size:16px;color:#5b6474;line-height:1.4}
+#faceSub{font-size:16px;color:#5b6474;line-height:1.4;white-space:pre-line}
 #camBtn{margin-top:10px}
 @media (orientation:portrait){
   .kbody{flex-direction:column}
@@ -453,9 +453,10 @@ const kv = $('#kv');
 let camOn = false, faceReady = false, faceLoading = false, faceLoopT = null, seen = { tid: null, n: 0 }, cooldown = {}, faceTid = null;
 const thr = () => parseFloat(cfg.thr) || 0.48;
 function setFace(a, b) { $('#faceMsg').textContent = a; $('#faceSub').textContent = b || ''; }
-function idleFace() {
-  if (!Object.keys(faces).length) setFace('Touchez votre nom', 'Votre visage sera enregistré lors de votre premier pointage.');
-  else setFace('Regardez la caméra', 'ou touchez votre nom');
+function idleFace() { setFace('Regardez la caméra', ''); }
+function unknownFace() {
+  setFace('Visage non enregistré', 'Touchez votre nom pour vous enregistrer.' +
+    (Object.keys(faces).length ? '\nDéjà enregistré ? Regardez bien la caméra.' : ''));
 }
 async function startKioskCam() {
   const want = cfg.face === '1' || cfg.photo === '1';
@@ -541,6 +542,11 @@ async function loadFace() {
   }
   faceLoading = false;
 }
+async function detectOnly() {   // aucun visage enregistré : on cherche seulement un visage (plus rapide)
+  if (!faceReady || !camOn || !kv.videoWidth) return null;
+  const r = await faceapi.detectSingleFace(kv, new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.5 }));
+  return r ? { big: r.box.width / kv.videoWidth } : null;
+}
 async function describe() {
   if (!faceReady || !camOn || !kv.videoWidth) return null;
   const r = await faceapi.detectSingleFace(kv, new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.5 }))
@@ -581,13 +587,15 @@ function faceActive() {
 }
 function faceLoop() { clearTimeout(faceLoopT); faceLoopT = setTimeout(faceStep, 450); }
 async function faceStep() {
-  if (!faceActive() || !Object.keys(faces).length) { if (faceActive()) idleFace(); return faceLoop(); }
+  if (!faceActive()) return faceLoop();
   try {
-    const r = await describe();
+    const none = !Object.keys(faces).length;
+    const r = none ? await detectOnly() : await describe();
     if (r) bumpAct();
     if (faceActive()) {
       if (!r) { seen = { tid: null, n: 0 }; idleFace(); }
       else if (r.big < 0.2) { seen = { tid: null, n: 0 }; setFace('Approchez-vous de la caméra', ''); }
+      else if (none) { seen = { tid: null, n: 0 }; unknownFace(); }
       else {
         const m = bestMatch(r.d);
         if (m.tid && m.dist < thr() && !(cooldown[m.tid] > Date.now())) {
@@ -606,7 +614,7 @@ async function faceStep() {
             }
           } else setFace('Un instant…', '');
         } else if (m.tid && m.dist < thr()) { /* déjà pointé : on laisse le message affiché */ }
-        else { seen = { tid: null, n: 0 }; setFace('Visage non reconnu', 'Touchez votre nom.'); }
+        else { seen = { tid: null, n: 0 }; unknownFace(); }
       }
     }
   } catch (e) {}
@@ -634,7 +642,7 @@ function showChoice(t, f, parAdmin) {
   $('#modal').onclick = e => {
     const b = e.target.closest('[data-t]'); if (!b) return;
     if (b.dataset.t === 'x') return closeModal();
-    if (b.dataset.t === 'n') { cooldown[t.id] = Date.now() + 6000; closeModal(); setFace('Touchez votre nom', 'pour pointer.'); return; }
+    if (b.dataset.t === 'n') { cooldown[t.id] = Date.now() + 6000; closeModal(); unknownFace(); return; }
     doPunch(t, b.dataset.t, f, parAdmin);
   };
 }
@@ -679,7 +687,7 @@ function autoChoice(t, f) {   // visage reconnu : pointage automatique après 3 
     const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'sw') { type = type === 'IN' ? 'OUT' : 'IN'; n = 3; draw(); clearInterval(cdT); cdT = setInterval(tickCd, 1000); return; }
     clearInterval(cdT); cdT = null;
-    if (b.dataset.a === 'n') { cooldown[t.id] = Date.now() + 6000; faceTid = null; closeModal(); setFace('Touchez votre nom', 'pour pointer.'); return; }
+    if (b.dataset.a === 'n') { cooldown[t.id] = Date.now() + 6000; faceTid = null; closeModal(); unknownFace(); return; }
     closeModal();
   };
 }
